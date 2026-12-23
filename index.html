@@ -7,12 +7,14 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
         body { overflow: hidden; background: #090d16; color: #fff; }
-        canvas { display: block; }
+        canvas { display: block; pointer-events: none; }
+        input, textarea { user-select: text !important; pointer-events: auto !important; }
 
         #menu {
             position: fixed; inset: 0; background: radial-gradient(circle at center, #141e30 0%, #090d16 100%);
             display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100;
         }
+        #menu, #menu * { pointer-events: auto !important; z-index: 9999 !important; }
         .panel {
             background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(0, 240, 255, 0.3);
             padding: 35px; border-radius: 16px; backdrop-filter: blur(12px); width: 400px; text-align: center;
@@ -403,6 +405,7 @@
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.domElement.style.pointerEvents = 'auto';
             document.body.appendChild(renderer.domElement);
 
             scene.add(new THREE.AmbientLight(0x405070, 1.3));
@@ -929,6 +932,9 @@
 
             renderer.render(scene, camera);
         }
+    </script>
+    <script>
+        document.getElementById('username').focus();
     </script>
 </body>
 </html>
