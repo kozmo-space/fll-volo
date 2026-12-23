@@ -180,11 +180,11 @@
             document.head.appendChild(s);
         }
 
-        const p1 = "https://cloudflare.com";
-        const threeUrl = p1 + "three.js/r128/three.min.js";
+        const d1 = "cdnjs" + "." + "cloudflare" + "." + "com";
+        const d2 = "unpkg" + "." + "com";
+        const threeUrl = ["https:", "", d1, "ajax", "libs", "three.js", "r128", "three.min.js"].join("/");
+        const peerUrl = ["https:", "", d2, "peerjs@1.5.2", "dist", "peerjs.min.js"].join("/");
 
-        const p2 = "https://unpkg.com";
-        const peerUrl = p2 + "@1.5.2/dist/peerjs.min.js";
 
         loadLib(threeUrl, () => {
             loadLib(peerUrl, () => {
