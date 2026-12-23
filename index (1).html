@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLL ARENA 3D // Online Taktik FPS</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+        body { overflow: hidden; background: #090d16; color: #fff; }
+        canvas { display: block; }
+
+        /* GİRİŞ MENÜSÜ */
+        #menu {
+            position: fixed; inset: 0; background: radial-gradient(circle at center, #141e30 0%, #090d16 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100;
+        }
+        .panel {
+            background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(0, 240, 255, 0.3);
+            padding: 35px; border-radius: 16px; backdrop-filter: blur(12px); width: 400px; text-align: center;
+            box-shadow: 0 0 40px rgba(0, 240, 255, 0.15);
+        }
+        h1 { font-size: 28px; letter-spacing: 2px; color: #00f0ff; margin-bottom: 5px; }
+        p.sub { font-size: 13px; color: #8fa3bf; margin-bottom: 25px; }
+        input {
+            width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #2a3b55;
+            background: #0d1422; color: #fff; font-size: 15px; outline: none; text-align: center;
+        }
+        input:focus { border-color: #00f0ff; }
+        button {
+            width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: bold; font-size: 15px;
+            cursor: pointer; transition: 0.2s; margin-bottom: 10px;
+        }
+        .btn-host { background: #00f0ff; color: #050a12; }
+        .btn-host:hover { background: #33f3ff; transform: translateY(-2px); }
+        .btn-join { background: #ff2a6d; color: #fff; }
+        .btn-join:hover { background: #ff4d85; transform: translateY(-2px); }
+        .divider { margin: 15px 0; font-size: 12px; color: #5c708d; }
+
+        /* HUD (OYUN İÇİ ARAYÜZ) */
+        #hud { display: none; position: fixed; inset: 0; pointer-events: none; }
+        #crosshair {
+            position: absolute; top: 50%; left: 50%; width: 20px; height: 20px;
+            transform: translate(-50%, -50%); transition: 0.1s;
+        }
+        #crosshair::before, #crosshair::after {
+            content: ''; position: absolute; background: #00f0ff;
+        }
+        #crosshair::before { top: 9px; left: 0; width: 20px; height: 2px; }
+        #crosshair::after { left: 9px; top: 0; width: 2px; height: 20px; }
+
+        .hud-top {
+            position: absolute; top: 20px; left: 20px; right: 20px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+        }
+        .room-box {
+            background: rgba(10, 15, 28, 0.85); border: 1px solid #00f0ff; padding: 10px 16px;
+            border-radius: 8px; font-size: 14px; pointer-events: auto;
+        }
+        .room-code { color: #00f0ff; font-weight: bold; font-size: 16px; letter-spacing: 1px; }
+        #killfeed { text-align: right; font-size: 13px; }
+        .kill-msg {
+            background: rgba(0, 0, 0, 0.7); padding: 6px 12px; border-radius: 6px;
+            margin-bottom: 5px; border-right: 3px solid #ff2a6d;
+        }
+
+        /* SİLAH SEÇİM BAR (ORTA ALT) */
+        .weapon-bar {
+            position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 10px;
+        }
+        .w-slot {
+            background: rgba(10, 15, 28, 0.85); border: 1px solid #2a3b55;
+            padding: 8px 14px; border-radius: 8px; text-align: center; min-width: 110px;
+            transition: 0.15s;
+        }
+        .w-slot.active {
+            border-color: #00f0ff; background: rgba(0, 240, 255, 0.15);
+            transform: translateY(-4px); box-shadow: 0 4px 15px rgba(0, 240, 255, 0.25);
+        }
+        .w-key { font-size: 11px; color: #00f0ff; font-weight: bold; }
+        .w-name { font-size: 13px; font-weight: bold; margin-top: 2px; }
+
+        .hud-bottom {
+            position: absolute; bottom: 25px; left: 30px; right: 30px;
+            display: flex; justify-content: space-between; align-items: flex-end;
+        }
+        .stat-box {
+            background: rgba(10, 15, 28, 0.85); padding: 14px 22px; border-radius: 10px;
+            border-bottom: 3px solid #00f0ff;
+        }
+        .stat-val { font-size: 28px; font-weight: bold; }
+        .stat-label { font-size: 11px; color: #8fa3bf; text-transform: uppercase; }
+        #vip-badge {
+            display: none; background: linear-gradient(45deg, #ffd700, #ff007f);
+            padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; margin-bottom: 6px;
+        }
+        #lock-hint {
+            position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85); padding: 14px 26px; border-radius: 8px;
+            border: 1px solid #00f0ff; font-size: 15px; display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- GİRİŞ MENÜSÜ -->
+    <div id="menu">
+        <div class="panel">
+            <h1>FLL ARENA 3D</h1>
+            <p class="sub">3 Farklı Silah Modlu Online Taktik FPS</p>
+            <input type="text" id="username" placeholder="Oyuncu Adın (Örn: Kozmo)" maxlength="15">
+            <button class="btn-host" onclick="startGame(true)">YENİ ODA KUR (HOST)</button>
+            <div class="divider">— VEYA ARKADAŞINA KATIL —</div>
+            <input type="text" id="join-code" placeholder="Oda Kodunu Gir (Örn: FLL-1234)">
+            <button class="btn-join" onclick="startGame(false)">ODAYA KATIL</button>
+            <p style="font-size: 11px; color: #8fa3bf; margin-top: 12px; line-height: 1.5;">
+                [WASD] Yürü | [SPACE] Zıpla | [E] Dash | [R] Şarjör<br>
+                [1] Plazma Tüfeği | [2] Pompalı Lazer | [3] Railgun Keskin Nişancı
+            </p>
+        </div>
+    </div>
+
+    <!-- OYUN İÇİ HUD -->
+    <div id="hud">
+        <div id="crosshair"></div>
+        <div id="lock-hint">Oyuna dönmek için ekrana tıkla</div>
+        <div class="hud-top">
+            <div class="room-box">
+                <div>ODA KODU: <span class="room-code" id="display-room">...</span></div>
+                <div style="font-size: 12px; color: #8fa3bf; margin-top: 3px;">Skor: <span id="score">0</span> | Oyuncular: <span id="player-count">1</span></div>
+            </div>
+            <div id="killfeed"></div>
+        </div>
+
+        <!-- SİLAH SLOTLARI -->
+        <div class="weapon-bar">
+            <div class="w-slot active" id="slot-1">
+                <div class="w-key">[1] OTOMATİK</div>
+                <div class="w-name">Plazma Tüfeği</div>
+            </div>
+            <div class="w-slot" id="slot-2">
+                <div class="w-key">[2] YAKIN MESAFE</div>
+                <div class="w-name">Saçmalı Lazer</div>
+            </div>
+            <div class="w-slot" id="slot-3">
+                <div class="w-key">[3] TEK ATIŞ</div>
+                <div class="w-name">Railgun Sniper</div>
+            </div>
+        </div>
+
+        <div class="hud-bottom">
+            <div class="stat-box">
+                <div id="vip-badge">★ LEAD DEV VIP MODU AKTİF ★</div>
+                <div class="stat-label">KALKAN / CAN</div>
+                <div class="stat-val" id="hp-display" style="color: #00f0ff;">100</div>
+            </div>
+            <div class="stat-box" style="border-color: #ff2a6d; text-align: right;">
+                <div class="stat-label">[E] DASH: <span id="dash-status" style="color:#00f0ff;">HAZIR</span></div>
+                <div class="stat-val"><span id="ammo-display">30</span> <span style="font-size:16px; color:#8fa3bf;">/ <span id="max-ammo">30</span></span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- THREE.JS & PEERJS CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+    <script>
+        // ==========================================
+        // ONA ÖZEL GİZLİ AYAR
+        // ==========================================
+        const OZEL_ISIM = "YAĞMUR";
+
+        // SİLAH TANIMLARI
+        const WEAPONS = {
+            1: { name: "Plazma Tüfeği", maxAmmo: 30, ammo: 30, fireRate: 130, dmg: 35, range: 85, spread: 0.01, pellets: 1, color: 0x00f0ff, zoom: 55 },
+            2: { name: "Saçmalı Lazer", maxAmmo: 8, ammo: 8, fireRate: 650, dmg: 22, range: 35, spread: 0.09, pellets: 6, color: 0xff2a6d, zoom: 65 },
+            3: { name: "Railgun Sniper", maxAmmo: 5, ammo: 5, fireRate: 1100, dmg: 110, range: 150, spread: 0.0, pellets: 1, color: 0xb829ff, zoom: 25 }
+        };
+        let currentWeapon = 1;
+        let lastShotTime = 0;
+        let isMouseDown = false;
+
+        // OYUN DEĞİŞKENLERİ
+        let scene, camera, renderer, gun, gunBarrelMesh;
+        let isHost = false, myName = "Oyuncu", isVIP = false, roomId = "";
+        let peer, connections = [], remotePlayers = {}, bots = [];
+        let obstacles = [];
+
+        // FİZİK VE OYUNCU DURUMU
+        let hp = 100, score = 0, isReloading = false;
+        let velocity = new THREE.Vector3(), canJump = false;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let dashCooldown = false;
+        let pitch = 0, yaw = 0;
+        const clock = new THREE.Clock();
+
+        function startGame(hostMode) {
+            const inputName = document.getElementById('username').value.trim();
+            if (!inputName) return alert("Lütfen bir oyuncu adı gir kanka!");
+            myName = inputName;
+            isHost = hostMode;
+
+            // VIP Kontrolü (Türkçe karakter duyarlı)
+            if (myName.toLocaleUpperCase("tr-TR") === OZEL_ISIM.toLocaleUpperCase("tr-TR")) {
+                isVIP = true;
+                document.getElementById('vip-badge').style.display = 'inline-block';
+            }
+
+            if (isHost) {
+                roomId = "FLL-" + Math.floor(1000 + Math.random() * 9000);
+                initPeer(roomId);
+            } else {
+                const targetCode = document.getElementById('join-code').value.trim().toUpperCase();
+                if (!targetCode) return alert("Oda kodunu girmelisin!");
+                roomId = targetCode;
+                initPeer(null, targetCode);
+            }
+
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('hud').style.display = 'block';
+            document.getElementById('display-room').innerText = roomId;
+
+            init3D();
+            if (isHost) spawnBots(4);
+            animate();
+        }
+
+        // ==========================================
+        // P2P ONLINE BAĞLANTI (PEERJS)
+        // ==========================================
+        function initPeer(customId, targetHostId = null) {
+            peer = customId ? new Peer(customId) : new Peer();
+
+            peer.on('open', () => {
+                if (!isHost && targetHostId) {
+                    const conn = peer.connect(targetHostId);
+                    setupConnection(conn);
+                }
+            });
+
+            peer.on('connection', (conn) => {
+                setupConnection(conn);
+            });
+
+            peer.on('error', () => {
+                alert("Bağlantı hatası: Oda kodu yanlış olabilir veya oda kapalı.");
+                location.reload();
+            });
+        }
+
+        function setupConnection(conn) {
+            conn.on('open', () => {
+                connections.push(conn);
+                updatePlayerCount();
+                addKillFeed(`⚡ Yeni oyuncu arenaya bağlandı!`);
+            });
+
+            conn.on('data', (data) => {
+                if (data.type === 'move') {
+                    updateRemotePlayer(data);
+                    if (isHost) broadcast(data, conn.peer);
+                } else if (data.type === 'shoot') {
+                    createLaserBeam(new THREE.Vector3(...data.start), new THREE.Vector3(...data.end), data.color);
+                    if (isHost) broadcast(data, conn.peer);
+                } else if (data.type === 'hit') {
+                    if (data.targetId === peer.id) {
+                        takeDamage(data.dmg, data.shooterName);
+                    }
+                    if (isHost) broadcast(data, conn.peer);
+                } else if (data.type === 'bots' && !isHost) {
+                    syncBotsFromHost(data.bots);
+                }
+            });
+
+            conn.on('close', () => {
+                connections = connections.filter(c => c !== conn);
+                if (remotePlayers[conn.peer]) {
+                    scene.remove(remotePlayers[conn.peer].mesh);
+                    delete remotePlayers[conn.peer];
+                }
+                updatePlayerCount();
+            });
+        }
+
+        function broadcast(data, excludePeerId = null) {
+            connections.forEach(c => {
+                if (c.open && c.peer !== excludePeerId) c.send(data);
+            });
+        }
+
+        function updatePlayerCount() {
+            document.getElementById('player-count').innerText = connections.length + 1;
+        }
+
+        // ==========================================
+        // 3D SAHNE, HARİTA VE SİLAH KURULUMU
+        // ==========================================
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+            scene.fog = new THREE.FogExp2(0x090d16, 0.015);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, 15);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            const ambient = new THREE.AmbientLight(0x405070, 1.2);
+            scene.add(ambient);
+
+            const dirLight = new THREE.DirectionalLight(0x00f0ff, 1.2);
+            dirLight.position.set(20, 40, 20);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            const pinkLight = new THREE.PointLight(0xff2a6d, 2, 40);
+            pinkLight.position.set(-15, 6, -15);
+            scene.add(pinkLight);
+
+            const grid = new THREE.GridHelper(100, 50, 0x00f0ff, 0x162238);
+            scene.add(grid);
+
+            const floorGeo = new THREE.PlaneGeometry(100, 100);
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x0d1320, roughness: 0.8 });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            buildArena();
+
+            // 3D Oyuncu Silahı
+            const gunGroup = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(0.15, 0.2, 0.7);
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: isVIP ? 0xffd700 : 0x1e293b,
+                metalness: 0.8, roughness: 0.2
+            });
+            const gunBody = new THREE.Mesh(bodyGeo, bodyMat);
+            gunGroup.add(gunBody);
+
+            const barrelGeo = new THREE.BoxGeometry(0.06, 0.06, 0.85);
+            const barrelMat = new THREE.MeshBasicMaterial({ color: isVIP ? 0xffd700 : 0x00f0ff });
+            gunBarrelMesh = new THREE.Mesh(barrelGeo, barrelMat);
+            gunBarrelMesh.position.set(0, 0.08, -0.12);
+            gunGroup.add(gunBarrelMesh);
+
+            gunGroup.position.set(0.35, -0.3, -0.6);
+            camera.add(gunGroup);
+            scene.add(camera);
+            gun = gunGroup;
+
+            setupControls();
+        }
+
+        function buildArena() {
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.5 });
+            const neonMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x006688 });
+            const fllRedMat = new THREE.MeshStandardMaterial({ color: 0xff2a6d, roughness: 0.4 });
+
+            createBox(0, 4, -50, 100, 8, 2, wallMat);
+            createBox(0, 4, 50, 100, 8, 2, wallMat);
+            createBox(-50, 4, 0, 2, 8, 100, wallMat);
+            createBox(50, 4, 0, 2, 8, 100, wallMat);
+
+            createBox(0, 3, 0, 6, 6, 6, neonMat);
+            createBox(-12, 1.5, -10, 6, 3, 2, fllRedMat);
+            createBox(12, 1.5, 10, 6, 3, 2, fllRedMat);
+            createBox(-15, 2, 14, 4, 4, 4, wallMat);
+            createBox(15, 2, -14, 4, 4, 4, wallMat);
+            createBox(0, 1.5, -24, 10, 3, 2, wallMat);
+            createBox(0, 1.5, 24, 10, 3, 2, wallMat);
+        }
+
+        function createBox(x, y, z, w, h, d, mat) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+            obstacles.push(new THREE.Box3().setFromObject(mesh));
+        }
+
+        // ==========================================
+        // AI GÜVENLİK BOTLARI
+        // ==========================================
+        function spawnBots(count) {
+            for (let i = 0; i < count; i++) {
+                const botMesh = createCharacterMesh(0xff2a6d);
+                const pos = getRandomSpawn();
+                botMesh.position.copy(pos);
+                scene.add(botMesh);
+                bots.push({
+                    id: 'bot_' + i,
+                    mesh: botMesh,
+                    hp: 100,
+                    dir: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(),
+                    shootTimer: Math.random() * 2
+                });
+            }
+        }
+
+        function createCharacterMesh(colorHex) {
+            const group = new THREE.Group();
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(1, 1.8, 1),
+                new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3 })
+            );
+            body.position.y = 0.9;
+            group.add(body);
+
+            const visor = new THREE.Mesh(
+                new THREE.BoxGeometry(0.8, 0.3, 0.2),
+                new THREE.MeshBasicMaterial({ color: 0x00f0ff })
+            );
+            visor.position.set(0, 1.4, 0.45);
+            group.add(visor);
+            return group;
+        }
+
+        function getRandomSpawn() {
+            const spawns = [
+                new THREE.Vector3(-25, 0, -25),
+                new THREE.Vector3(25, 0, 25),
+                new THREE.Vector3(-25, 0, 25),
+                new THREE.Vector3(25, 0, -25)
+            ];
+            return spawns[Math.floor(Math.random() * spawns.length)].clone();
+        }
+
+        function updateBots(delta) {
+            if (!isHost) return;
+            bots.forEach(bot => {
+                const nextPos = bot.mesh.position.clone().addScaledVector(bot.dir, 6 * delta);
+                if (Math.abs(nextPos.x) > 45 || Math.abs(nextPos.z) > 45 || checkCollision(nextPos)) {
+                    bot.dir.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
+                } else {
+                    bot.mesh.position.copy(nextPos);
+                }
+                bot.mesh.lookAt(camera.position.x, 0, camera.position.z);
+
+                bot.shootTimer -= delta;
+                if (bot.shootTimer <= 0 && bot.mesh.position.distanceTo(camera.position) < 35) {
+                    bot.shootTimer = 1.8;
+                    const start = bot.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+                    const target = camera.position.clone().add(new THREE.Vector3((Math.random()-0.5)*1.5, -0.3, (Math.random()-0.5)*1.5));
+                    createLaserBeam(start, target, 0xff2a6d);
+                    broadcast({ type: 'shoot', start: start.toArray(), end: target.toArray(), color: 0xff2a6d });
+
+                    if (Math.random() < 0.35) takeDamage(10, "Güvenlik Botu");
+                }
+            });
+
+            broadcast({
+                type: 'bots',
+                bots: bots.map(b => ({ id: b.id, pos: b.mesh.position.toArray(), hp: b.hp }))
+            });
+        }
+
+        function syncBotsFromHost(hostBots) {
+            hostBots.forEach(hb => {
+                let localBot = bots.find(b => b.id === hb.id);
+                if (!localBot) {
+                    const mesh = createCharacterMesh(0xff2a6d);
+                    scene.add(mesh);
+                    localBot = { id: hb.id, mesh: mesh, hp: hb.hp };
+                    bots.push(localBot);
+                }
+                localBot.mesh.position.fromArray(hb.pos);
+            });
+        }
+
+        // ==========================================
+        // SİLAH DEĞİŞTİRME, ATEŞ ETME VE HASAR
+        // ==========================================
+        function switchWeapon(slot) {
+            if (isReloading || !WEAPONS[slot]) return;
+            currentWeapon = slot;
+            const w = WEAPONS[slot];
+
+            // HUD Güncelleme
+            document.querySelectorAll('.w-slot').forEach(el => el.classList.remove('active'));
+            document.getElementById('slot-' + slot).classList.add('active');
+            document.getElementById('ammo-display').innerText = w.ammo;
+            document.getElementById('max-ammo').innerText = w.maxAmmo;
+
+            // Silah Rengi ve Boyutu Güncelleme
+            gunBarrelMesh.material.color.setHex(isVIP ? 0xffd700 : w.color);
+            gun.scale.set(slot === 2 ? 1.4 : 1, slot === 2 ? 1.3 : 1, slot === 3 ? 1.4 : 1);
+        }
+
+        function shoot() {
+            const w = WEAPONS[currentWeapon];
+            const now = Date.now();
+            if (isReloading || w.ammo <= 0 || now - lastShotTime < w.fireRate) return;
+
+            lastShotTime = now;
+            w.ammo--;
+            document.getElementById('ammo-display').innerText = w.ammo;
+
+            // Geri tepme animasyonu
+            gun.position.z = currentWeapon === 3 ? -0.35 : -0.45;
+            setTimeout(() => gun.position.z = -0.6, 90);
+
+            const startPoint = new THREE.Vector3();
+            gun.getWorldPosition(startPoint);
+            const laserColor = isVIP ? 0xffd700 : w.color;
+
+            for (let p = 0; p < w.pellets; p++) {
+                const raycaster = new THREE.Raycaster();
+                const spreadX = (Math.random() - 0.5) * w.spread;
+                const spreadY = (Math.random() - 0.5) * w.spread;
+                raycaster.setFromCamera(new THREE.Vector2(spreadX, spreadY), camera);
+
+                let endPoint = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, w.range);
+
+                // Bot Vurma
+                bots.forEach(bot => {
+                    const intersects = raycaster.intersectObject(bot.mesh, true);
+                    if (intersects.length > 0 && intersects[0].distance < w.range) {
+                        endPoint = intersects[0].point;
+                        const finalDmg = isVIP ? Math.round(w.dmg * 1.25) : w.dmg;
+                        bot.hp -= finalDmg;
+                        if (bot.hp <= 0) {
+                            bot.hp = 100;
+                            bot.mesh.position.copy(getRandomSpawn());
+                            score += 100;
+                            document.getElementById('score').innerText = score;
+                            addKillFeed(`🎯 ${myName} [${w.name}] ile botu indirdi!`);
+                        }
+                    }
+                });
+
+                // Online Oyuncu Vurma
+                Object.keys(remotePlayers).forEach(id => {
+                    const rp = remotePlayers[id];
+                    const intersects = raycaster.intersectObject(rp.mesh, true);
+                    if (intersects.length > 0 && intersects[0].distance < w.range) {
+                        endPoint = intersects[0].point;
+                        broadcast({ type: 'hit', targetId: id, dmg: w.dmg, shooterName: `${myName} (${w.name})` });
+                    }
+                });
+
+                createLaserBeam(startPoint, endPoint, laserColor);
+                broadcast({ type: 'shoot', start: startPoint.toArray(), end: endPoint.toArray(), color: laserColor });
+            }
+
+            if (w.ammo === 0) reload();
+        }
+
+        function createLaserBeam(start, end, colorHex) {
+            const material = new THREE.LineBasicMaterial({ color: colorHex });
+            const geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
+            const line = new THREE.Line(geometry, material);
+            scene.add(line);
+            setTimeout(() => scene.remove(line), 100);
+        }
+
+        function reload() {
+            const w = WEAPONS[currentWeapon];
+            if (isReloading || w.ammo === w.maxAmmo) return;
+            isReloading = true;
+            document.getElementById('ammo-display').innerText = "...";
+            setTimeout(() => {
+                w.ammo = w.maxAmmo;
+                isReloading = false;
+                document.getElementById('ammo-display').innerText = w.ammo;
+            }, 1000);
+        }
+
+        function takeDamage(amount, attacker) {
+            hp -= amount;
+            if (hp <= 0) {
+                hp = 100;
+                camera.position.copy(getRandomSpawn()).add(new THREE.Vector3(0, 2, 0));
+                addKillFeed(`💀 ${attacker} seni eledi!`);
+            }
+            document.getElementById('hp-display').innerText = hp;
+        }
+
+        function addKillFeed(text) {
+            const feed = document.getElementById('killfeed');
+            const div = document.createElement('div');
+            div.className = 'kill-msg';
+            div.innerText = text;
+            feed.prepend(div);
+            setTimeout(() => div.remove(), 4000);
+        }
+
+        function updateRemotePlayer(data) {
+            if (!remotePlayers[data.id]) {
+                const mesh = createCharacterMesh(data.isVIP ? 0xffd700 : 0x00ff88);
+                scene.add(mesh);
+                remotePlayers[data.id] = { mesh: mesh, name: data.name };
+            }
+            remotePlayers[data.id].mesh.position.set(data.pos[0], data.pos[1] - 2, data.pos[2]);
+            remotePlayers[data.id].mesh.rotation.y = data.yaw;
+        }
+
+        // ==========================================
+        // KONTROLLER VE FİZİK DÖNGÜSÜ
+        // ==========================================
+        function setupControls() {
+            const lockHint = document.getElementById('lock-hint');
+            lockHint.style.display = 'block';
+
+            document.addEventListener('mousedown', (e) => {
+                if (document.pointerLockElement !== renderer.domElement) {
+                    renderer.domElement.requestPointerLock();
+                    return;
+                }
+                if (e.button === 0) {
+                    isMouseDown = true;
+                    shoot();
+                } else if (e.button === 2) {
+                    camera.fov = WEAPONS[currentWeapon].zoom;
+                    camera.updateProjectionMatrix();
+                }
+            });
+
+            document.addEventListener('mouseup', (e) => {
+                if (e.button === 0) isMouseDown = false;
+                if (e.button === 2) {
+                    camera.fov = 75;
+                    camera.updateProjectionMatrix();
+                }
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                lockHint.style.display = (document.pointerLockElement === renderer.domElement) ? 'none' : 'block';
+                if (document.pointerLockElement !== renderer.domElement) isMouseDown = false;
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (document.pointerLockElement === renderer.domElement) {
+                    yaw -= e.movementX * 0.0022;
+                    pitch -= e.movementY * 0.0022;
+                    pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+                    camera.rotation.order = 'YXZ';
+                    camera.rotation.y = yaw;
+                    camera.rotation.x = pitch;
+                }
+            });
+
+            document.addEventListener('contextmenu', e => e.preventDefault());
+
+            document.addEventListener('keydown', (e) => {
+                switch (e.code) {
+                    case 'KeyW': moveForward = true; break;
+                    case 'KeyS': moveBackward = true; break;
+                    case 'KeyA': moveLeft = true; break;
+                    case 'KeyD': moveRight = true; break;
+                    case 'Space': if (canJump) { velocity.y = 9; canJump = false; } break;
+                    case 'KeyR': reload(); break;
+                    case 'KeyE': triggerDash(); break;
+                    case 'Digit1': switchWeapon(1); break;
+                    case 'Digit2': switchWeapon(2); break;
+                    case 'Digit3': switchWeapon(3); break;
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                switch (e.code) {
+                    case 'KeyW': moveForward = false; break;
+                    case 'KeyS': moveBackward = false; break;
+                    case 'KeyA': moveLeft = false; break;
+                    case 'KeyD': moveRight = false; break;
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function triggerDash() {
+            if (dashCooldown) return;
+            dashCooldown = true;
+            document.getElementById('dash-status').innerText = "DOLUYOR...";
+            document.getElementById('dash-status').style.color = "#ff2a6d";
+
+            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+            camera.position.addScaledVector(forward, 6);
+
+            setTimeout(() => {
+                dashCooldown = false;
+                document.getElementById('dash-status').innerText = "HAZIR";
+                document.getElementById('dash-status').style.color = "#00f0ff";
+            }, 3000);
+        }
+
+        function checkCollision(pos) {
+            const playerBox = new THREE.Box3().setFromCenterAndSize(pos, new THREE.Vector3(1.2, 2, 1.2));
+            return obstacles.some(obs => obs.intersectsBox(playerBox));
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.1);
+
+            // Basılı tutarak seri ateş etme (Plazma Tüfeği için)
+            if (isMouseDown && currentWeapon === 1) {
+                shoot();
+            }
+
+            const speed = isVIP ? 14 : 11;
+            const dir = new THREE.Vector3();
+            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+            const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+
+            if (moveForward) dir.add(forward);
+            if (moveBackward) dir.sub(forward);
+            if (moveRight) dir.add(right);
+            if (moveLeft) dir.sub(right);
+            dir.normalize();
+
+            const nextX = camera.position.clone().addScaledVector(new THREE.Vector3(dir.x, 0, 0), speed * delta);
+            if (!checkCollision(nextX)) camera.position.x = nextX.x;
+
+            const nextZ = camera.position.clone().addScaledVector(new THREE.Vector3(0, 0, dir.z), speed * delta);
+            if (!checkCollision(nextZ)) camera.position.z = nextZ.z;
+
+            velocity.y -= 24 * delta;
+            camera.position.y += velocity.y * delta;
+            if (camera.position.y <= 2) {
+                camera.position.y = 2;
+                velocity.y = 0;
+                canJump = true;
+            }
+
+            updateBots(delta);
+
+            if (peer && peer.id && connections.length > 0) {
+                broadcast({
+                    type: 'move',
+                    id: peer.id,
+                    name: myName,
+                    isVIP: isVIP,
+                    pos: camera.position.toArray(),
+                    yaw: yaw
+                });
+            }
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
