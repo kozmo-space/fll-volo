@@ -230,24 +230,7 @@
             await initVoiceChat();
 
             if (isHost) {
-                roomId = "FLL-" + Math.floor(1000 + Math.random() * 9000);
-                initPeer(roomId);
-            } else {
-                const targetCode = document.getElementById('join-code').value.trim().toUpperCase();
-                if (!targetCode) return alert("Oda kodunu girmelisin!");
-                roomId = targetCode;
-                initPeer(null, targetCode);
-            }
-
-            document.getElementById('menu').style.display = 'none';
-            document.getElementById('hud').style.display = 'block';
-            document.getElementById('display-room').innerText = roomId;
-
-            init3D();
-            if (isHost) spawnBots(5);
-            appendChat("Sistem", `Odaya hoş geldin ${myName}! [T] ile yazabilir, [V] ile mikrofonu açabilirsin.`, false);
-            animate();
-        }
+            
 
         async function initVoiceChat() {
             try {
