@@ -172,8 +172,27 @@
 
     <div id="audio-container" style="display:none;"></div>
 
-    <script src="https://cloudflare.com"></script>
-    <script src="https://unpkg.com"></script>
+        <script>
+        function loadLib(url, callback) {
+            const s = document.createElement('script');
+            s.src = url;
+            s.onload = callback;
+            document.head.appendChild(s);
+        }
+
+        const p1 = "https://cloudflare.com";
+        const threeUrl = p1 + "three.js/r128/three.min.js";
+
+        const p2 = "https://unpkg.com";
+        const peerUrl = p2 + "@1.5.2/dist/peerjs.min.js";
+
+        loadLib(threeUrl, () => {
+            loadLib(peerUrl, () => {
+                console.log("3D Motor ve Online Sistem Yüklendi!");
+            });
+        });
+    </script>
+
 
     <script>
         const OZEL_ISIM = "YAĞMUR";
