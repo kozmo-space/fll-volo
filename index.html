@@ -115,6 +115,19 @@
             background: rgba(0, 0, 0, 0.85); padding: 14px 26px; border-radius: 8px;
             border: 1px solid #00f0ff; font-size: 14px; text-align: center; display: none;
         }
+        .panel { width: min(400px, 92vw); max-height: 100%; overflow-y: auto; }
+        #touch { display: none; position: fixed; inset: 0; touch-action: none; }
+        body.mobile #touch { display: block; }
+        #look, #stick, .tb { position: absolute; pointer-events: auto; touch-action: none; }
+        #look { inset: 90px 0 0 35%; }
+        #stick { left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; border: 2px solid #00f0ff; background: rgba(0,240,255,.08); }
+        #knob { position: absolute; left: 35px; top: 35px; width: 46px; height: 46px; border-radius: 50%; background: #00f0ff; opacity: .7; }
+        .tb { width: 58px; height: 58px; margin: 0; padding: 0; border-radius: 50%; border: 1px solid #00f0ff; background: rgba(10,15,28,.7); color: #fff; font-size: 11px; }
+        .tb.on { background: #00f0ff; color: #050a12; }
+        body.mobile #lock-hint, body.mobile #chat-hint { display: none !important; }
+        body.mobile .hud-bottom { top: 90px; bottom: auto; left: auto; right: 10px; transform: scale(.65); transform-origin: top right; gap: 8px; }
+        body.mobile #chat-container { top: 100px; bottom: auto; left: 10px; width: 220px; }
+        body.mobile #chat-messages { max-height: 70px; }
     </style>
 </head>
 <body>
@@ -128,7 +141,7 @@
             <input type="text" id="join-code" placeholder="Oda Kodunu Gir (Örn: FLL-1234)">
             <button class="btn-join" onclick="startGame(false)">ODAYA KATIL</button>
             <p style="font-size: 11px; color: #5c708d; margin-top: 12px; line-height: 1.5;">
-                WASD: Yürü | Fare (veya ←/→): Bakış | SPACE: Zıpla | E: Dash<br>
+                WASD: Yürü | Fare (veya ←/→): Bakış | SPACE: Zıpla | E: Dash | C: Eğil<br>
                 [1][2][3]: Silah | [T] / [Enter]: Yazılı Chat | [V]: Mikrofon Aç/Kapat
             </p>
         </div>
@@ -141,11 +154,24 @@
             <span style="font-size:12px; color:#8fa3bf;">(Tıklamadan da fareyi sürükleyerek veya ←/→ tuşlarıyla dönebilirsin)</span>
         </div>
 
+        <div id="touch">
+            <div id="look"></div>
+            <div id="stick"><div id="knob"></div></div>
+            <button class="tb" id="t-fire" style="right:20px;bottom:40px;width:78px;height:78px">ATEŞ</button>
+            <button class="tb" id="t-jump" style="right:112px;bottom:24px">ZIPLA</button>
+            <button class="tb" id="t-crouch" style="right:180px;bottom:24px">EĞİL</button>
+            <button class="tb" id="t-dash" style="right:112px;bottom:92px">DASH</button>
+            <button class="tb" id="t-zoom" style="right:25px;bottom:130px">ZOOM</button>
+            <button class="tb" id="t-reload" style="right:92px;bottom:160px">DOLDUR</button>
+            <button class="tb" id="t-weapon" style="right:180px;bottom:92px">SİLAH</button>
+            <button class="tb" id="t-chat" style="left:160px;bottom:24px">CHAT</button>
+        </div>
+
         <div class="hud-top">
             <div class="room-box">
                 <div>ODA KODU: <span class="room-code" id="display-room">...</span></div>
                 <div style="font-size: 12px; color: #8fa3bf; margin-top: 3px;">Skor: <span id="score">0</span> | Oyuncular: <span id="player-count">1</span></div>
-                <div id="voice-status" class="voice-badge">🎙 MİKROFON KAPALI ([V] ile Aç)</div>
+                <div id="voice-status" class="voice-badge" onclick="toggleMic()">🎙 MİKROFON KAPALI ([V] ile Aç)</div>
             </div>
             <div id="killfeed"></div>
         </div>
@@ -200,6 +226,63 @@
         let turnLeft = false, turnRight = false, dashCooldown = false;
         let pitch = 0, yaw = 0, lastMouseX = null, lastMouseY = null;
         const clock = new THREE.Clock();
+        let eye = 2, crouching = false;
+        const isMobile = matchMedia('(pointer: coarse)').matches;
+
+        function toggleCrouch() {
+            if (crouching && checkHorizontalCollision(camera.position.x, camera.position.y + 0.8, camera.position.z, 2)) return;
+            crouching = !crouching;
+            const next = crouching ? 1.2 : 2;
+            camera.position.y += next - eye;
+            eye = next;
+            document.getElementById('t-crouch').classList.toggle('on', crouching);
+        }
+
+        function setupTouch() {
+            document.body.classList.add('mobile');
+            const $ = id => document.getElementById(id);
+            function drag(el, start, move, end) {
+                let id = null;
+                el.addEventListener('pointerdown', e => { e.preventDefault(); if (id !== null) return; id = e.pointerId; el.setPointerCapture(id); start(e); });
+                el.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+                const stop = e => { if (e.pointerId !== id) return; id = null; end(); };
+                el.addEventListener('pointerup', stop);
+                el.addEventListener('pointercancel', stop);
+            }
+            const tap = (name, down, up = () => {}) => drag($(name), down, () => {}, up);
+
+            function steer(x, y) {
+                moveForward = y < -0.3; moveBackward = y > 0.3; moveLeft = x < -0.3; moveRight = x > 0.3;
+                $('knob').style.transform = `translate(${x * 37}px, ${y * 37}px)`;
+            }
+            const stick = e => {
+                const r = $('stick').getBoundingClientRect();
+                const x = (e.clientX - r.left - r.width / 2) / 50, y = (e.clientY - r.top - r.height / 2) / 50;
+                const len = Math.max(1, Math.hypot(x, y));
+                steer(x / len, y / len);
+            };
+            drag($('stick'), stick, stick, () => steer(0, 0));
+
+            let lx = 0, ly = 0;
+            drag($('look'), e => { lx = e.clientX; ly = e.clientY; }, e => {
+                const k = camera.fov < 75 ? 0.0025 : 0.006;
+                yaw -= (e.clientX - lx) * k;
+                pitch = Math.max(-1.4, Math.min(1.4, pitch - (e.clientY - ly) * k));
+                lx = e.clientX; ly = e.clientY;
+            }, () => {});
+
+            tap('t-fire', () => { isFiring = true; tryShoot(); }, () => { isFiring = false; });
+            tap('t-jump', () => { if (canJump) { velocity.y = 9.5; canJump = false; } });
+            tap('t-crouch', toggleCrouch);
+            tap('t-dash', triggerDash);
+            tap('t-reload', reload);
+            tap('t-weapon', () => switchWeapon(currentWeapon % 3 + 1));
+            tap('t-zoom', () => {
+                camera.fov = camera.fov < 75 ? 75 : (currentWeapon === 3 ? 25 : 45);
+                camera.updateProjectionMatrix();
+            });
+            $('t-chat').addEventListener('click', openChat);
+        }
 
         let started = false, lastNetSend = 0, netReady = false;
         async function startGame(hostMode) {
@@ -462,6 +545,7 @@
             gun = gunGroup;
 
             setupControls();
+            if (isMobile) setupTouch();
         }
 
         function buildTwoStoryArena() {
@@ -726,7 +810,7 @@
             hp -= amount;
             if (hp <= 0) {
                 hp = 100;
-                camera.position.copy(getRandomSpawn()).add(new THREE.Vector3(0, 2, 0));
+                camera.position.copy(getRandomSpawn()).add(new THREE.Vector3(0, eye, 0));
                 velocity.set(0, 0, 0);
                 addKillFeed(`💀 ${attacker} seni eledi!`);
             }
@@ -749,7 +833,8 @@
                 remotePlayers[data.id] = { mesh: mesh, name: data.name };
                 updatePlayerCount();
             }
-            remotePlayers[data.id].mesh.position.set(data.pos[0], data.pos[1] - 2, data.pos[2]);
+            remotePlayers[data.id].mesh.position.set(data.pos[0], data.pos[1] - (data.eye === 1.2 ? 1.2 : 2), data.pos[2]);
+            remotePlayers[data.id].mesh.scale.y = data.eye === 1.2 ? 0.6 : 1;
             remotePlayers[data.id].mesh.rotation.y = data.yaw;
         }
 
@@ -846,6 +931,7 @@
                     case 'ArrowRight': turnRight = true; break;
                     case 'Space': if (canJump) { velocity.y = 9.5; canJump = false; } break;
                     case 'KeyR': reload(); break;
+                    case 'KeyC': toggleCrouch(); break;
                     case 'KeyE': triggerDash(); break;
                     case 'Digit1': switchWeapon(1); break;
                     case 'Digit2': switchWeapon(2); break;
@@ -884,7 +970,7 @@
             for (let i = 0; i < 12; i++) {
                 const x = camera.position.x + forward.x * 0.5;
                 const z = camera.position.z + forward.z * 0.5;
-                if (checkHorizontalCollision(x, camera.position.y, z)) break;
+                if (checkHorizontalCollision(x, camera.position.y, z, eye)) break;
                 camera.position.x = x;
                 camera.position.z = z;
             }
@@ -896,9 +982,9 @@
             }, 3000);
         }
 
-        function getGroundHeight(x, y, z) {
+        function getGroundHeight(x, y, z, h = 2) {
             let highest = 0;
-            const feetY = y - 2.0;
+            const feetY = y - h;
             for (const c of colliders) {
                 if (x + 0.4 > c.minX && x - 0.4 < c.maxX && z + 0.4 > c.minZ && z - 0.4 < c.maxZ) {
                     if (c.maxY <= feetY + 0.65 && c.maxY > highest) {
@@ -909,8 +995,8 @@
             return highest;
         }
 
-        function checkHorizontalCollision(x, y, z) {
-            const feetY = y - 2.0;
+        function checkHorizontalCollision(x, y, z, h = 2) {
+            const feetY = y - h;
             const headY = y + 0.2;
             for (const c of colliders) {
                 if (x + 0.45 > c.minX && x - 0.45 < c.maxX && z + 0.45 > c.minZ && z - 0.45 < c.maxZ) {
@@ -936,7 +1022,7 @@
             camera.rotation.y = yaw;
             camera.rotation.x = pitch;
 
-            const speed = isVIP ? 14 : 11;
+            const speed = (isVIP ? 14 : 11) * (crouching ? 0.5 : 1);
             const dir = new THREE.Vector3();
             const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
             const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
@@ -948,16 +1034,16 @@
             dir.normalize();
 
             const nextX = camera.position.x + dir.x * speed * delta;
-            if (!checkHorizontalCollision(nextX, camera.position.y, camera.position.z)) {
+            if (!checkHorizontalCollision(nextX, camera.position.y, camera.position.z, eye)) {
                 camera.position.x = nextX;
             }
 
             const nextZ = camera.position.z + dir.z * speed * delta;
-            if (!checkHorizontalCollision(camera.position.x, camera.position.y, nextZ)) {
+            if (!checkHorizontalCollision(camera.position.x, camera.position.y, nextZ, eye)) {
                 camera.position.z = nextZ;
             }
 
-            const groundY = getGroundHeight(camera.position.x, camera.position.y, camera.position.z) + 2.0;
+            const groundY = getGroundHeight(camera.position.x, camera.position.y, camera.position.z, eye) + eye;
             velocity.y -= 24 * delta;
             camera.position.y += velocity.y * delta;
 
@@ -980,7 +1066,8 @@
                     name: myName,
                     isVIP: isVIP,
                     pos: camera.position.toArray(),
-                    yaw: yaw
+                    yaw: yaw,
+                    eye: eye
                 });
             }
 
